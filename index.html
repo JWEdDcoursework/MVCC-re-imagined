@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MVCC Re-Imagined Organizational Chart</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+            position: relative;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+            font-style: italic;
+        }
+
+        .comparative-link {
+            text-align: center;
+            margin-bottom: 40px;
+            font-size: 1em;
+        }
+
+        .comparative-link a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        .comparative-link a:hover {
+            color: #764ba2;
+            text-decoration: underline;
+        }
+
+        .org-chart {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 50px;
+        }
+
+        .level {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 20px;
+            flex-wrap: wrap;
+            position: relative;
+            width: 100%;
+        }
+
+        .org-box {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px 25px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            min-width: 200px;
+            max-width: 300px;
+            font-weight: 500;
+            position: relative;
+        }
+
+        .org-box.board {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            font-size: 1.1em;
+            min-width: 250px;
+        }
+
+        .org-box.president {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            font-size: 1.1em;
+            min-width: 250px;
+        }
+
+        .org-box.vp {
+            background: linear-gradient(135deg, #30cfd0 0%, #330867 100%);
+            min-width: 280px;
+        }
+
+        .org-box.dean {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #333;
+            min-width: 260px;
+        }
+
+        .org-box.chair {
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+            color: #333;
+            min-width: 240px;
+        }
+
+        .org-box.coordinator {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #333;
+            min-width: 200px;
+        }
+
+        .org-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .org-box.expanded {
+            max-width: 800px;
+            width: auto;
+        }
+
+        .org-title {
+            font-size: 1.1em;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .org-details {
+            display: none;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid rgba(255,255,255,0.3);
+            text-align: left;
+            line-height: 1.8;
+            font-size: 0.95em;
+        }
+
+        .org-box.dean .org-details,
+        .org-box.chair .org-details,
+        .org-box.coordinator .org-details {
+            border-top: 2px solid rgba(0,0,0,0.1);
+        }
+
+        .org-details.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .communication-section {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+        }
+
+        .org-box.dean .communication-section,
+        .org-box.chair .communication-section,
+        .org-box.coordinator .communication-section {
+            background: rgba(0,0,0,0.05);
+        }
+
+        .communication-section h4 {
+            margin-bottom: 10px;
+            font-size: 1em;
+            text-decoration: underline;
+        }
+
+        .comm-item {
+            margin: 8px 0;
+            padding-left: 15px;
+            position: relative;
+        }
+
+        .comm-item:before {
+            content: "→";
+            position: absolute;
+            left: 0;
+        }
+
+        .new-badge {
+            display: inline-block;
+            background: #ff6b6b;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7em;
+            font-weight: bold;
+            margin-left: 5px;
+            vertical-align: middle;
+        }
+
+        .level-label {
+            width: 100%;
+            text-align: center;
+            font-size: 1.3em;
+            color: #555;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        .connector {
+            width: 2px;
+            height: 30px;
+            background: linear-gradient(to bottom, #667eea, #764ba2);
+            margin: 0 auto;
+        }
+
+        .click-hint {
+            text-align: center;
+            color: #888;
+            font-size: 0.9em;
+            margin-top: 30px;
+            font-style: italic;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .org-box {
+                min-width: 160px;
+                padding: 15px 20px;
+            }
+
+            .level {
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>MVCC Re-Imagined</h1>
+        <p class="subtitle">Interactive Organizational Chart</p>
+        <p class="comparative-link">Comparative (current) org chart: <a href="https://jweddcoursework.github.io/mvcc-org-chart-communication-flow" target="_blank">https://jweddcoursework.github.io/mvcc-org-chart-communication-flow</a></p>
+
+        <div class="org-chart">
+            <!-- Board of Trustees -->
+            <div class="level">
+                <div class="org-box board" onclick="toggleDetails(this)">
+                    <div class="org-title">Board of Trustees</div>
+                    <div class="org-details">
+                        <p><strong>Composition:</strong> The Oneida County Executive appoints five Trustees, four are appointed by the Governor, and the student Trustee is elected annually as part of student government elections for a one-year term. All other appointments are for seven-year terms.</p>
+                        
+                        <p style="margin-top: 10px;"><strong>Responsibilities:</strong> The Board of Trustees sets all college policies, negotiates contracts with bargaining units; approves the finances of the college (budget and expenditures); approves appointments at most levels; and advocates to governmental agencies for the college.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President:</strong> Board of Trustee meetings</div>
+                            <div class="comm-item"><strong>To President's Cabinet:</strong> Board of Trustees meetings</div>
+                            <div class="comm-item"><strong>To Mid-level Admin (AVPs, Deans, Directors):</strong> Official Board Communications (memos, policy statements) and occasional attendance at Board Meetings (School presentations at BOT workshops)</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> Board meeting minutes, Public addresses at college-wide events <span class="new-badge">NEW</span> open forums at Board Meetings</div>
+                            <div class="comm-item"><strong>To Community/Legislature:</strong> Presentations at county legislature meetings, public addresses at on and off campus events (capital improvement groundbreaking, public partnership launches)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connector"></div>
+
+            <!-- President -->
+            <div class="level">
+                <div class="org-box president" onclick="toggleDetails(this)">
+                    <div class="org-title">President</div>
+                    <div class="org-details">
+                        <p><strong>Reports to:</strong> Board of Trustees</p>
+                        
+                        <p style="margin-top: 10px;"><strong>Role:</strong> The president is the Chief Executive and Administrative Officer of the college. The president makes recommendations to the Board of Trustees regarding all facets of the academic programs and staffing. This role includes executive decision-making authority as established by the Board of Trustees.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To Board of Trustees:</strong> Board of Trustee meetings</div>
+                            <div class="comm-item"><strong>To President's Cabinet:</strong> Cabinet meetings</div>
+                            <div class="comm-item"><strong>To Deans:</strong> <span class="new-badge">NEW</span> All-College Administrator meetings, <span class="new-badge">NEW</span> Academic Affairs Administrator meetings, College update emails</div>
+                            <div class="comm-item"><strong>To Faculty and Academic Affairs Staff:</strong> Opening Day and Data Summit programs, College Senate attendance, College update emails, <span class="new-badge">NEW</span> Directly through Deans</div>
+                            <div class="comm-item"><strong>To Community/Legislature:</strong> Presentations at county legislature meetings</div>
+                            <div class="comm-item"><strong>To Students:</strong> Attendance at Student Congress meetings, Personal interactions, Blog posts</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connector"></div>
+
+            <!-- Vice Presidents -->
+            <div class="level">
+                <div class="level-label">Vice Presidents</div>
+            </div>
+            
+            <div class="level">
+                <div class="org-box vp" onclick="toggleDetails(this)">
+                    <div class="org-title">VP of Student Affairs</div>
+                    <div class="org-details">
+                        <p><strong>Oversees:</strong> Admission, enrollment, holistic support, engagement and development, and residence life (the MVCC Dormitory Corporation).</p>
+                        
+                        <p style="margin-top: 10px;"><strong>Additional Roles:</strong> This Vice President also acts as the Title IX and Title VI officer for the college.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President:</strong> Cabinet meetings</div>
+                            <div class="comm-item"><strong>To Administrative Peers:</strong> Cabinet meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Deans:</strong> Leadership Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> Through Deans</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Deans, Directors, and faculty</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box vp" onclick="toggleDetails(this)">
+                    <div class="org-title">VP of Learning & Academic Affairs</div>
+                    <div class="org-details">
+                        <p><strong>Responsibilities:</strong> Responsible for developing goals and objectives, planning, organizing, and maintaining financial and staffing controls to ensure the realization of objectives and for administering and evaluating both credit and non-credit instructional programs.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President:</strong> Cabinet meetings</div>
+                            <div class="comm-item"><strong>To Administrative Peers:</strong> Cabinet meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Deans:</strong> Leadership Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> Through Deans</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Deans, Directors, and faculty</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box vp" onclick="toggleDetails(this)">
+                    <div class="org-title">VP of Administrative Services</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Chief Fiscal Officer and Treasurer of MVCC. Responsible for the acquisition and maintenance of the College physical plant, equipment, and all assets according to Board policy with approved budget guidelines.</p>
+                        
+                        <p style="margin-top: 10px;"><strong>Line Authority Over:</strong> Controller, Director of Facilities and Operations, Registrar, Director of Financial Aid, and Chief of Campus Security.</p>
+
+                        <p style="margin-top: 10px;"><strong>Reports to:</strong> Works under the general direction of the President.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President:</strong> Cabinet meetings</div>
+                            <div class="comm-item"><strong>To Administrative Peers:</strong> Cabinet meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Deans:</strong> Leadership Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> Through Deans</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Deans, Directors, and faculty</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connector"></div>
+
+            <!-- Academic Deans -->
+            <div class="level">
+                <div class="level-label">Academic Deans</div>
+            </div>
+
+            <div class="level">
+                <div class="org-box dean" onclick="toggleDetails(this)">
+                    <div class="org-title">Dean of Arts, Humanities, Social Sciences, & General Education</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Serves as intermediary between the VPLAA and Academic Schools and other academic programs.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President and President's Cabinet:</strong> <span class="new-badge">NEW</span> All-College Administrator meetings, <span class="new-badge">NEW</span> Academic Affairs Administrator meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> through Chairpersons, newsletters, word of mouth, classroom observations (only at promotion), individual emails</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Chairpersons, individual meetings, word of mouth, student concern forms that rise above Chairpersons</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box dean" onclick="toggleDetails(this)">
+                    <div class="org-title">Dean of STEM and Government Partnerships</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Serves as intermediary between the VPLAA and Academic Schools and other academic programs.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President and President's Cabinet:</strong> <span class="new-badge">NEW</span> All-College Administrator meetings, <span class="new-badge">NEW</span> Academic Affairs Administrator meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> through Chairpersons, newsletters, word of mouth, classroom observations (only at promotion), individual emails</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Chairpersons, individual meetings, word of mouth, student concern forms that rise above Chairpersons</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box dean" onclick="toggleDetails(this)">
+                    <div class="org-title">Dean of Public Services and Pre-college Programs</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Serves as intermediary between the VPLAA and Academic Schools and other academic programs.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President and President's Cabinet:</strong> <span class="new-badge">NEW</span> All-College Administrator meetings, <span class="new-badge">NEW</span> Academic Affairs Administrator meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> through Chairpersons, newsletters, word of mouth, classroom observations (only at promotion), individual emails</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Chairpersons, individual meetings, word of mouth, student concern forms that rise above Chairpersons</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="level">
+                <div class="org-box dean" onclick="toggleDetails(this)">
+                    <div class="org-title">Dean of Health Sciences and External Accreditations</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Serves as intermediary between the VPLAA and Academic Schools and other academic programs.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President and President's Cabinet:</strong> <span class="new-badge">NEW</span> All-College Administrator meetings, <span class="new-badge">NEW</span> Academic Affairs Administrator meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> through Chairpersons, newsletters, word of mouth, classroom observations (only at promotion), individual emails</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Chairpersons, individual meetings, word of mouth, student concern forms that rise above Chairpersons</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box dean" onclick="toggleDetails(this)">
+                    <div class="org-title">Dean, Institutional Research, Assessment, & Organizational Performance</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Serves as intermediary between the VPLAA and Academic Schools and other academic programs.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President and President's Cabinet:</strong> <span class="new-badge">NEW</span> All-College Administrator meetings, <span class="new-badge">NEW</span> Academic Affairs Administrator meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> through Chairpersons, newsletters, word of mouth, classroom observations (only at promotion), individual emails</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Chairpersons, individual meetings, word of mouth, student concern forms that rise above Chairpersons</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box dean" onclick="toggleDetails(this)">
+                    <div class="org-title">Dean, Athletics, Recreation, & Sports-related Academic Programs</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Serves as intermediary between the VPLAA and Academic Schools and other academic programs.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To President and President's Cabinet:</strong> <span class="new-badge">NEW</span> All-College Administrator meetings, <span class="new-badge">NEW</span> Academic Affairs Administrator meetings</div>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> through Chairpersons, newsletters, word of mouth, classroom observations (only at promotion), individual emails</div>
+                            <div class="comm-item"><strong>To Students:</strong> Through Chairpersons, individual meetings, word of mouth, student concern forms that rise above Chairpersons</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connector"></div>
+
+            <!-- Chairpersons -->
+            <div class="level">
+                <div class="level-label">Chairpersons</div>
+            </div>
+
+            <div class="level">
+                <div class="org-box chair" onclick="toggleDetails(this)">
+                    <div class="org-title">Chairperson, School of Art</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Department-type chairs will serve in each Academic School to coordinate student concerns, curriculum, scheduling, and Academic School-wide affairs. Chairs will be professional level with no affiliated teaching duties.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Other Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> School Meetings, Annual Faculty Observations and Evaluations</div>
+                            <div class="comm-item"><strong>To Students:</strong> Individual meetings, word of mouth, student concern forms</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box chair" onclick="toggleDetails(this)">
+                    <div class="org-title">Chairperson, School of Business & Hospitality</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Department-type chairs will serve in each Academic School to coordinate student concerns, curriculum, scheduling, and Academic School-wide affairs. Chairs will be professional level with no affiliated teaching duties.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Other Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> School Meetings, Annual Faculty Observations and Evaluations</div>
+                            <div class="comm-item"><strong>To Students:</strong> Individual meetings, word of mouth, student concern forms</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box chair" onclick="toggleDetails(this)">
+                    <div class="org-title">Chairperson, School of Health Sciences</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Department-type chairs will serve in each Academic School to coordinate student concerns, curriculum, scheduling, and Academic School-wide affairs. Chairs will be professional level with no affiliated teaching duties.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Other Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> School Meetings, Annual Faculty Observations and Evaluations</div>
+                            <div class="comm-item"><strong>To Students:</strong> Individual meetings, word of mouth, student concern forms</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box chair" onclick="toggleDetails(this)">
+                    <div class="org-title">Chairperson, School of Humanities</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Department-type chairs will serve in each Academic School to coordinate student concerns, curriculum, scheduling, and Academic School-wide affairs. Chairs will be professional level with no affiliated teaching duties.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Other Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> School Meetings, Annual Faculty Observations and Evaluations</div>
+                            <div class="comm-item"><strong>To Students:</strong> Individual meetings, word of mouth, student concern forms</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="level">
+                <div class="org-box chair" onclick="toggleDetails(this)">
+                    <div class="org-title">Chairperson, School of Public & Human Services</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Department-type chairs will serve in each Academic School to coordinate student concerns, curriculum, scheduling, and Academic School-wide affairs. Chairs will be professional level with no affiliated teaching duties.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Other Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> School Meetings, Annual Faculty Observations and Evaluations</div>
+                            <div class="comm-item"><strong>To Students:</strong> Individual meetings, word of mouth, student concern forms</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box chair" onclick="toggleDetails(this)">
+                    <div class="org-title">Chairperson, School of STEM-Career</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Department-type chairs will serve in each Academic School to coordinate student concerns, curriculum, scheduling, and Academic School-wide affairs. Chairs will be professional level with no affiliated teaching duties.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Other Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> School Meetings, Annual Faculty Observations and Evaluations</div>
+                            <div class="comm-item"><strong>To Students:</strong> Individual meetings, word of mouth, student concern forms</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="org-box chair" onclick="toggleDetails(this)">
+                    <div class="org-title">Chairperson, School of STEM-Transfer</div>
+                    <div class="org-details">
+                        <p><strong>Role:</strong> Department-type chairs will serve in each Academic School to coordinate student concerns, curriculum, scheduling, and Academic School-wide affairs. Chairs will be professional level with no affiliated teaching duties.</p>
+
+                        <div class="communication-section">
+                            <h4>Communication Channels</h4>
+                            <div class="comm-item"><strong>To <span class="new-badge">NEW</span> Other Chairpersons and Coordinators:</strong> <span class="new-badge">NEW</span> Chairs and Coordinators Team meetings</div>
+                            <div class="comm-item"><strong>To Faculty and Staff:</strong> <span class="new-badge">NEW</span> School Meetings, Annual Faculty Observations and Evaluations</div>
+                            <div class="comm-item"><strong>To Students:</strong> Individual meetings, word of mouth, student concern forms</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="connector"></div>
+
+            <!-- Coordinators -->
+            <div class="level">
+                <div class="level-label">Coordinators</div>
+            </div>
+
+            <div class="level">
+                <div class="org-box coordinator" onclick="toggleDetails(this)">
+                    <div class="org-title">Coordinators</div>
+                    <div class="org-details">
+                        <p><strong>Report to:</strong> Academic Affairs Deans</p>
+                        
+                        <p style="margin-top: 10px;"><strong>Responsibilities:</strong> Coordinators coordinate day-to-day operations of programming and college activities including:</p>
+                        <ul style="margin-top: 10px; margin-left: 20px;">
+                            <li>Individual assessment projects</li>
+                            <li>Dual Credit and pre-college program administration</li>
+                            <li>Academic scheduling</li>
+                            <li>Curriculum development logistics</li>
+                            <li>Library Operations</li>
+                            <li>Tutoring & the Learning Commons</li>
+                            <li>College in Prison Program (CIPP)</li>
+                            <li>Online learning</li>
+                            <li>Academic Integrity</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <p class="click-hint">💡 Click on any box to view detailed information and communication channels</p>
+    </div>
+
+    <script>
+        function toggleDetails(element) {
+            const details = element.querySelector('.org-details');
+            const isExpanded = element.classList.contains('expanded');
+            
+            // Close all other expanded boxes
+            document.querySelectorAll('.org-box.expanded').forEach(box => {
+                if (box !== element) {
+                    box.classList.remove('expanded');
+                    box.querySelector('.org-details').classList.remove('show');
+                }
+            });
+            
+            // Toggle current box
+            if (isExpanded) {
+                element.classList.remove('expanded');
+                details.classList.remove('show');
+            } else {
+                element.classList.add('expanded');
+                details.classList.add('show');
+            }
+        }
+
+        // Close expanded boxes when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.org-box')) {
+                document.querySelectorAll('.org-box.expanded').forEach(box => {
+                    box.classList.remove('expanded');
+                    box.querySelector('.org-details').classList.remove('show');
+                });
+            }
+        });
+    </script>
+</body>
+</html>
